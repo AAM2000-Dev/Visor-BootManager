@@ -147,6 +147,8 @@ notes and troubleshooting.
 
 The settings are also explained in [`boot.conf.example`](boot.conf.example).
 
+The design baseline for HID-over-I²C touchscreen support is documented in [docs/hid-over-i2c-design.md](docs/hid-over-i2c-design.md).
+
 See the [recovery command notes](docs/recovery.md) for GPT disk selectors.
 
 ## Companion: Visor Studio
