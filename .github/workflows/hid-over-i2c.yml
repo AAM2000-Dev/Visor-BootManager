@@ -1,4 +1,4 @@
-name: HID-over-I2C build
+name: HID-over-I2C build and package
 
 on:
   push:
@@ -39,6 +39,17 @@ jobs:
         run: make check-features check-keys
       - name: Build x86_64 full profile
         run: make ARCH=x86_64 PROFILE=full -j2
+      - name: Verify EFI application image
+        run: |
+          test -s visor_x64.efi
+          objdump -p visor_x64.efi | grep -E 'Subsystem[[:space:]]+0000000a[[:space:]]+\(EFI application\)'
+      - name: Upload Visor image
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: visor-x64
+          path: visor_x64.efi
+          if-no-files-found: error
+          retention-days: 30
 
   touch-driver:
     name: Build HID-over-I2C DXE driver (EDK2)
@@ -50,9 +61,75 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y build-essential uuid-dev iasl git nasm python3
       - name: Build TouchI2cDxe
         run: ./drivers/hid-over-i2c/build.sh
-      - name: Upload DXE driver artifact
+      - name: Verify EFI Boot Service Driver image
+        run: |
+          test -s drivers/hid-over-i2c/output/TouchI2cDxe.efi
+          objdump -p drivers/hid-over-i2c/output/TouchI2cDxe.efi | grep -E 'Subsystem[[:space:]]+0000000b[[:space:]]+\(EFI boot service driver\)'
+      - name: Upload DXE driver
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: TouchI2cDxe-x64
           path: drivers/hid-over-i2c/output/TouchI2cDxe.efi
           if-no-files-found: error
+          retention-days: 30
+
+  package:
+    name: Assemble test ZIP
+    runs-on: ubuntu-latest
+    needs: [visor, touch-driver]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Download build outputs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: '*-x64'
+          path: build-artifacts
+          merge-multiple: true
+      - name: Assemble EFI directory tree
+        run: |
+          set -euo pipefail
+          test -s build-artifacts/visor_x64.efi
+          test -s build-artifacts/TouchI2cDxe.efi
+          mkdir -p dist/EFI/visor/input
+          install -m 0644 build-artifacts/visor_x64.efi dist/EFI/visor/visor_x64.efi
+          install -m 0644 build-artifacts/TouchI2cDxe.efi dist/EFI/visor/input/TouchI2cDxe.efi
+          install -m 0644 docs/hid-over-i2c.md dist/README-HID-over-I2C.md
+          install -m 0644 drivers/hid-over-i2c/LICENSE dist/THIRD-PARTY-LICENSE.txt
+          cat > dist/INSTALL.txt <<'EOF'
+          Visor HID-over-I2C experimental test bundle (x86_64)
+          
+          Contents:
+            EFI/visor/visor_x64.efi
+            EFI/visor/input/TouchI2cDxe.efi
+          
+          This bundle is experimental. It is not hardware-validated on every
+          supported-looking platform; in particular, the LG Gram profile is
+          not yet confirmed on the physical machine.
+          
+          SAFE INSTALLATION:
+          1. Keep a backup of the currently working Visor EFI application.
+          2. Do not change UEFI BootOrder/BootNext as part of this test.
+          3. Copy the two files to the matching paths on the EFI System Partition.
+          4. Keep your existing boot.conf; do not replace it with a sample.
+          5. With Secure Boot enabled, sign BOTH EFI images using your own
+             enrolled signing key and verify them before rebooting.
+          6. Keep a known-good fallback boot entry and test the new Visor
+             binary manually before making it the default.
+          
+          The driver is loaded only when Visor's mouse/pointer option is enabled.
+          See README-HID-over-I2C.md for details and diagnostics.
+          EOF
+      - name: Generate checksums and ZIP
+        run: |
+          set -euo pipefail
+          cd dist
+          find EFI README-HID-over-I2C.md THIRD-PARTY-LICENSE.txt INSTALL.txt -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          zip -r ../visor-hid-over-i2c-x64.zip EFI README-HID-over-I2C.md THIRD-PARTY-LICENSE.txt INSTALL.txt SHA256SUMS
+      - name: Upload complete ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: visor-hid-over-i2c-x64
+          path: visor-hid-over-i2c-x64.zip
+          if-no-files-found: error
+          retention-days: 30
