@@ -76,6 +76,12 @@ int efi_write_file(EFI_FILE_PROTOCOL *root, CHAR16 *path,
 
 void efi_load_fs_drivers(void);
 
+/* Start an already-loaded EFI driver, preserving shim-specific lifetime handling. */
+EFI_STATUS efi_start_driver_image(EFI_HANDLE driver);
+
+/* Load optional input drivers from \\EFI\\visor\\input before GUI pointer discovery. */
+void efi_load_input_drivers(void);
+
 int  efi_fs_drivers_deferred(void);
 
 int  efi_fs_drivers_pending(void);

@@ -365,6 +365,11 @@ static void main_gui_ensure(gui_state_t *gui, config_t *config, UINTN loader_pic
     if (config->text_menu) { *text_mode = 1; return; }
     if (*gui_started) return;
 
+    if (config->mouse) {
+        efi_log(L"main: starting optional input drivers before GUI pointer discovery");
+        efi_load_input_drivers();
+    }
+
     EFI_STATUS status = gui_init(gui);
     if (EFI_ERROR(status)) {
         efi_log(L"WARN: gui_init failed - showing the text menu instead");
@@ -615,6 +620,10 @@ static CHAR16* text_prompt_password(CHAR16 *label) {
 
     if (!config.text_menu && (!fastboot || splash_on)) {
         console_takeover();
+        if (config.mouse) {
+            efi_log(L"main: starting optional input drivers before GUI pointer discovery");
+            efi_load_input_drivers();
+        }
         efi_log(L"main: initialising GUI (locating GOP, allocating back buffer)");
         status = gui_init(&gui);
         if (EFI_ERROR(status)) {

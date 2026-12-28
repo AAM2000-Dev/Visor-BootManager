@@ -1,0 +1,58 @@
+name: HID-over-I2C build
+
+on:
+  push:
+    branches: [main, work/hid-over-i2c-touchscreens]
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - 'features/**'
+      - 'Makefile'
+      - 'drivers/hid-over-i2c/**'
+      - 'docs/hid-over-i2c.md'
+      - '.github/workflows/hid-over-i2c.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - 'features/**'
+      - 'Makefile'
+      - 'drivers/hid-over-i2c/**'
+      - 'docs/hid-over-i2c.md'
+      - '.github/workflows/hid-over-i2c.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visor:
+    name: Build Visor (GNU-EFI)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential gnu-efi python3
+      - name: Run source checks
+        run: make check-features check-keys
+      - name: Build x86_64 full profile
+        run: make ARCH=x86_64 PROFILE=full -j2
+
+  touch-driver:
+    name: Build HID-over-I2C DXE driver (EDK2)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install EDK2 build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential uuid-dev iasl git nasm python3
+      - name: Build TouchI2cDxe
+        run: ./drivers/hid-over-i2c/build.sh
+      - name: Upload DXE driver artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TouchI2cDxe-x64
+          path: drivers/hid-over-i2c/output/TouchI2cDxe.efi
+          if-no-files-found: error

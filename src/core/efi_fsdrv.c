@@ -40,7 +40,7 @@ static EFI_GUID shim_loaded_image_guid = { 0x6e6baeb8, 0x7108, 0x4179,
 
 typedef EFI_STATUS (EFIAPI *efi_image_entry_t)(EFI_HANDLE, EFI_SYSTEM_TABLE *);
 
-static EFI_STATUS start_driver_image(EFI_HANDLE drv) {
+EFI_STATUS efi_start_driver_image(EFI_HANDLE drv) {
     void *shim_image = NULL;
     EFI_LOADED_IMAGE *li = NULL;
     if (EFI_ERROR(BS->HandleProtocol(drv, &shim_loaded_image_guid, &shim_image)) ||
@@ -70,7 +70,7 @@ void efi_start_deferred_images(void) {
     efi_log(L"drivers: starting deferred filesystem drivers");
     int started = 0;
     for (int i = 0; i < g_deferred_count; i++) {
-        if (!EFI_ERROR(start_driver_image(g_deferred_drivers[i])))
+        if (!EFI_ERROR(efi_start_driver_image(g_deferred_drivers[i])))
             started++;
         else
             BS->UnloadImage(g_deferred_drivers[i]);

@@ -38,6 +38,10 @@ These features are included in the `full` build profile.
 - Can decrypt kernels and initrds encrypted with `visor encrypt`. With a
   compatible initramfs, Visor can pass the same password along as a keyfile
   to unlock a LUKS root volume.
+- Can load optional UEFI input drivers from `\EFI\visor\input` before
+  graphical pointer discovery. An experimental HID-over-I²C touchscreen
+  driver and LG Gram 16Z90S profile are included; see
+  [the HID-over-I²C guide](docs/hid-over-i2c.md).
 
 ## Install
 
